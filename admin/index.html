@@ -44,6 +44,16 @@
         .b-expired { background: #fee2e2; color: #991b1b; }
         .b-admin   { background: #e0e7ff; color: #3730a3; }
         .b-inactive { background: #f1f5f9; color: #64748b; }
+        /* La aplicación de cada cuenta (7-dic-2026): el mismo email puede tener
+           una cuenta por app, y sin esto se veían tres "Federico" iguales. */
+        .b-nefro    { background: #dbeafe; color: #1e40af; }
+        .b-gastro   { background: #ccfbf1; color: #115e59; }
+        .b-anestesia { background: #f3e8ff; color: #6b21a8; }
+        /* El filtro por app va junto a las pestañas con su mismo aspecto, pero
+           con otra clase: switchTab apaga todas las .tab. */
+        .filtro-app { padding: 7px 16px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 13px; font-weight: 500; color: #64748b; cursor: pointer; transition: all .15s; }
+        .filtro-app.active { background: #0d1b3e; color: #fff; border-color: #0d1b3e; }
+        .filtros-sep { width: 1px; background: #e2e8f0; margin: 0 6px; }
         .btn-sm {
             padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
             cursor: pointer; border: none; margin-right: 4px; transition: opacity .15s;
@@ -221,6 +231,11 @@
             <button class="tab active" onclick="switchTab('activos', this)">Activos</button>
             <button class="tab" onclick="switchTab('trial', this)">En trial</button>
             <button class="tab" onclick="switchTab('todos', this)">Todos</button>
+            <span class="filtros-sep"></span>
+            <button class="filtro-app active" onclick="filtrarApp('', this)">Todas las apps</button>
+            <button class="filtro-app" onclick="filtrarApp('nefrologia', this)">Nefrología</button>
+            <button class="filtro-app" onclick="filtrarApp('gastroenterologia', this)">Gastro</button>
+            <button class="filtro-app" onclick="filtrarApp('anestesia', this)">Anestesia</button>
         </div>
 
         <!-- Panel Activos -->
@@ -268,7 +283,7 @@
                 </div>
                 <table>
                     <thead><tr>
-                        <th>Nombre</th><th>Email</th><th>Rol</th>
+                        <th>Nombre</th><th>Email</th><th>Rol</th><th>Aplicación</th>
                         <th>Estado</th><th>Suscripción</th><th>Pacientes</th><th>Acciones</th>
                     </tr></thead>
                     <tbody id="tbody-todos"></tbody>
@@ -657,9 +672,33 @@
         document.getElementById('s-expired').textContent  = expired.length
         document.getElementById('s-inactivos').textContent = inact.length
 
-        renderTabla('tbody-activos', 'empty-activos', 'count-activos', activos, 'activo')
-        renderTabla('tbody-trial',   'empty-trial',   'count-trial',   trial,   'trial')
-        renderTablaAll('tbody-todos', 'count-todos', allUsers)
+        // El filtro por app (7-dic-2026) achica las tres tablas; los números de
+        // arriba siguen contando todas las cuentas.
+        const deLaApp = u => !filtroApp || u.aplicacion === filtroApp
+        renderTabla('tbody-activos', 'empty-activos', 'count-activos', activos.filter(deLaApp), 'activo')
+        renderTabla('tbody-trial',   'empty-trial',   'count-trial',   trial.filter(deLaApp),   'trial')
+        renderTablaAll('tbody-todos', 'count-todos', allUsers.filter(deLaApp))
+    }
+
+    let filtroApp = ''
+
+    function filtrarApp(app, btn) {
+        filtroApp = app
+        document.querySelectorAll('.filtro-app').forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        renderAll()
+    }
+
+    // Sin el campo (backend sin desplegar todavía) se muestra "—".
+    function badgeApp(app) {
+        if (!app) return '<span style="color:#94a3b8">—</span>'
+        const map = {
+            nefrologia:        ['b-nefro', 'Nefrología'],
+            gastroenterologia: ['b-gastro', 'Gastro'],
+            anestesia:         ['b-anestesia', 'Anestesia'],
+        }
+        const [cls, lbl] = map[app] || ['b-inactive', esc(app.charAt(0).toUpperCase() + app.slice(1))]
+        return `<span class="badge ${cls}">${lbl}</span>`
     }
 
     function renderTabla(tbodyId, emptyId, countId, users, tipo) {
@@ -694,6 +733,7 @@
                 <td><strong>${u.full_name}</strong></td>
                 <td style="color:#475569">${u.email}</td>
                 <td>${badgeRol(u.role)}</td>
+                <td>${badgeApp(u.aplicacion)}</td>
                 <td>${u.is_active ? '<span class="badge b-active">Activo</span>' : '<span class="badge b-inactive">Inactivo</span>'}</td>
                 <td>${badgeSub(u.subscription_status)}</td>
                 <td><strong>${u.patient_count}</strong></td>
