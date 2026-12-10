@@ -1392,6 +1392,59 @@ function construirGrilla(datos, vitales, eventos) {
     const total = alguno && sumable ? fmtCriollo(suma) : null;
     return { valores: porSlot, total };
   };
+  // LA BOLSA COMO EN EL PAPEL (10-dic-2026, el médico: "en el parte cuando
+  // se carga un valor de fluidos o hemoderivados el valor se pone entre
+  // medio de una línea interrumpida por el valor que se entiende en el
+  // intervalo de tiempo que ocupa"): cada bolsa es una raya de su hora
+  // hasta que se cuelga la SIGUIENTE de su sección —fluidos con fluidos,
+  // hemoderivados con hemoderivados: el Ringer y los coloides en serie se
+  // siguen uno al otro, una unidad de sangre no corta al cristaloide— o
+  // hasta el fin de la anestesia, con el valor en el medio cortando la
+  // raya: |—— 500 ——|. La tabla de volúmenes no guarda la sección de la
+  // ficha: sale del nombre, como en el balance del parte de enfermería
+  // (registro_enfermeria.dart; el Plasma-Lyte es cristaloide y la
+  // albúmina va con los hemoderivados). Si la raya no da para el valor
+  // (una bolsa colgada al final), el valor solo en su columna, como antes.
+  const esHemoderivado = (n) => !/plasma[\s-]?lyte/i.test(n) &&
+    /sedimento|gl[oó]bulo|\bcgr\b|plasma|plaqueta|crio|sangre|alb[uú]mina|hemoderivado/i.test(n);
+  const finBolsas = Math.min(t1, Number.isFinite(finParte) ? Math.max(finParte, t0) : t1);
+  const bolsasDe = (nombre) => {
+    const ubicadas = eventos.filter((e) => e.tipo === "volumen" && e.descripcion !== "Diuresis" &&
+                                           conHora(e) && Number.isFinite(aMs(e.ts)));
+    const hemo = esHemoderivado(nombre);
+    const deLaSeccion = ubicadas.filter((e) => esHemoderivado(e.descripcion || "") === hemo);
+    const porHora = new Map();   // dos bolsas a la misma hora: "500+500"
+    for (const e of ubicadas.filter((e) => e.descripcion === nombre)) {
+      const ms = aMs(e.ts), etq = e.dosis ? fmtCriollo(e.dosis) : "×";
+      porHora.set(ms, porHora.has(ms) ? `${porHora.get(ms)}+${etq}` : etq);
+    }
+    return [...porHora.entries()].sort((a, b) => a[0] - b[0]).map(([ini, t]) => {
+      const siguientes = deLaSeccion.map((e) => aMs(e.ts)).filter((ms) => ms > ini);
+      return { ini, fin: Math.max(ini, Math.min(finBolsas, ...siguientes)), t };
+    });
+  };
+  const dibujarBolsas = (y, nombre) => {
+    const xDe = (ms) => IZQ + Math.min(nCol, Math.max(0, (ms - t0) / slotMs)) * anchoCol;
+    const cortas = {};
+    const yL = y + 6.8;   // a media altura de los números, que van en y + 9
+    for (const b of bolsasDe(nombre)) {
+      const xI = xDe(b.ini), xF = xDe(b.fin);
+      const letra = 6;
+      const anchoT = anchoDeTexto(b.t) * letra;
+      if (xF - xI < anchoT + 8) {
+        const s = Math.min(nCol - 1, Math.max(0, Math.floor((b.ini - t0) / slotMs)));
+        cortas[s] = cortas[s] ? `${cortas[s]}+${b.t}` : b.t;
+        continue;
+      }
+      const xm = (xI + xF) / 2;
+      lin(xI, yL, xm - anchoT / 2 - 1.2, yL, 0.6);
+      lin(xm + anchoT / 2 + 1.2, yL, xF, yL, 0.6);
+      lin(xI, yL - 2.2, xI, yL + 2.2, 0.6);    // la bolsa se cuelga
+      lin(xF, yL - 2.2, xF, yL + 2.2, 0.6);    // y termina
+      txt(xm, y + 9, b.t, `font-size="${letra}" ${tintaDato()} text-anchor="middle"`);
+    }
+    return cortas;
+  };
   // Los ml de un renglon de volumen por columna, en NUMERO: el texto de
   // la fila puede decir "500+500" y el balance necesita la cuenta.
   const mlPorSlot = (nombre) => {
@@ -1456,8 +1509,11 @@ function construirGrilla(datos, vitales, eventos) {
     } else if (etq === "Diuresis") {
       anotarFila(ySup + f * ALTO_FILA, etq, {}, volumenFila(etq).total);
     } else if (f < primeraNum) {
-      const { valores, total } = volumenFila(etq);
-      anotarFila(ySup + f * ALTO_FILA, etq, valores, total);
+      // la bolsa, raya con su valor al medio (10-dic-2026); las sin hora,
+      // solo en el Total, como siempre
+      const { total } = volumenFila(etq);
+      const cortas = dibujarBolsas(ySup + f * ALTO_FILA, etq);
+      anotarFila(ySup + f * ALTO_FILA, etq, cortas, total);
     } else if (etq === "Sev %" && consumoSevo && consumoSevo.dosis != null &&
                consumoSevo.dosis !== "") {
       // sin decimales, como los Totales de las drogas (9-oct-2026)
