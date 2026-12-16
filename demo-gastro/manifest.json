@@ -1,11 +1,11 @@
 {
-    "name": "critidata_gastro",
-    "short_name": "critidata_gastro",
+    "name": "CritiData Gastroenterología",
+    "short_name": "CritiData Gastro",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F8F7F7",
     "theme_color": "#F8F7F7",
-    "description": "A new Flutter project.",
+    "description": "CritiData Gastroenterología — historia clínica y estudios endoscópicos.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
