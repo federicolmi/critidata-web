@@ -106,6 +106,15 @@
         .b-espera { background: #ffedd5; color: #9a3412; }
         .enf-sin { font-size: 13px; color: #475569; margin-top: 14px; line-height: 1.6; }
         .enf-sin strong { color: #0d1b3e; }
+        .nota-admin { font-size: 12px; color: #64748b; }
+        /* (22-dic-2026) En el celular la tabla se corre de costado adentro de
+           su cuadro: los botones quedaban fuera de la pantalla. */
+        @media (max-width: 900px) {
+            .section { overflow-x: auto; }
+            .section table { min-width: 820px; }
+            .topbar { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+            .container { padding: 0 12px; }
+        }
     </style>
 </head>
 <body>
@@ -213,7 +222,8 @@
             <p class="copia-texto">
                 Las que los anestesiólogos escribieron en sus partes y ya tienen usuario. Se habilitan
                 desde la app de anestesia (Enfermería → el ícono de personas), con su email y su
-                matrícula; acá se les manda otro enlace para la clave o se las desactiva.
+                matrícula; acá se les manda otro enlace para la clave, se las desactiva o se las elimina
+                (sus hojas quedan, con su nombre y su matrícula).
             </p>
             <table>
                 <thead><tr>
@@ -236,6 +246,7 @@
             <button class="filtro-app" onclick="filtrarApp('nefrologia', this)">Nefrología</button>
             <button class="filtro-app" onclick="filtrarApp('gastroenterologia', this)">Gastro</button>
             <button class="filtro-app" onclick="filtrarApp('anestesia', this)">Anestesia</button>
+            <button class="filtro-app" onclick="filtrarApp('admin', this)">Admin</button>
         </div>
 
         <!-- Panel Activos -->
@@ -247,7 +258,7 @@
                 </div>
                 <table>
                     <thead><tr>
-                        <th>Nombre</th><th>Email</th><th>Suscripción</th>
+                        <th>Nombre</th><th>Email</th><th>Aplicación</th><th>Suscripción</th>
                         <th>Pacientes</th><th>Teléfono</th><th>Acciones</th>
                     </tr></thead>
                     <tbody id="tbody-activos"></tbody>
@@ -265,7 +276,7 @@
                 </div>
                 <table>
                     <thead><tr>
-                        <th>Nombre</th><th>Email</th><th>Vence</th>
+                        <th>Nombre</th><th>Email</th><th>Aplicación</th><th>Vence</th>
                         <th>Pacientes</th><th>Teléfono</th><th>Acciones</th>
                     </tr></thead>
                     <tbody id="tbody-trial"></tbody>
@@ -392,6 +403,7 @@
                     <button class="btn-sm btn-sub" onclick="editarEnfermera(${e.id})">Editar</button>
                     ${e.activa ? `<button class="btn-sm btn-sub" onclick="otroEnlace(${e.id})">${e.estado === 'activa' ? 'Enlace para otra clave' : 'Otro enlace'}</button>` : ''}
                     <button class="btn-sm ${toggleCls}" onclick="toggleEnfermera(${e.id})">${toggleTxt}</button>
+                    <button class="btn-sm btn-del" onclick="eliminarEnfermera(${e.id})">Eliminar</button>
                 </td>
             `
             tbody.appendChild(tr)
@@ -475,6 +487,26 @@
             toast(e.activa ? `${e.nombre} quedó desactivada` : `${e.nombre} quedó activa`)
             await cargarEnfermeras()
         } catch { toast('No se pudo cambiar') }
+    }
+
+    // (22-dic-2026, el médico: "falta eliminar en las enfermeras") La misma
+    // ruta que «Mi equipo» de la app: borra su usuario, no sus hojas.
+    async function eliminarEnfermera(id) {
+        const e = enfermeras.find(x => x.id === id)
+        if (!e) return
+        if (!confirmarEscribiendo(
+            `¿Eliminar a ${e.nombre}?\n\nSe borra: su usuario, su clave y la firma guardada para usar de nuevo. Deja de entrar en el momento.` +
+            `\nSe conserva: las hojas que cargó y las firmas que ya puso, con su nombre y su matrícula.` +
+            `\n\nSi puede volver, usá Desactivar.`,
+            e.mp ? 'su matrícula' : 'su nombre', e.mp || e.nombre)) return
+        try {
+            const res = await fetch(`${API}/anestesia/enfermeria/enfermeras/${id}`, {
+                method: 'DELETE', headers: { 'Authorization': `Bearer ${sessionStorage.getItem('cd_token')}` }
+            })
+            if (!res.ok) throw new Error()
+            toast(`${e.nombre} quedó eliminada; sus hojas se conservan`)
+            await cargarEnfermeras()
+        } catch { toast('No se pudo eliminar') }
     }
 
     // ── La copia de la base (1-nov-2026) ────────────────────────────────────
@@ -674,7 +706,8 @@
 
         // El filtro por app (7-dic-2026) achica las tres tablas; los números de
         // arriba siguen contando todas las cuentas.
-        const deLaApp = u => !filtroApp || u.aplicacion === filtroApp
+        const deLaApp = u => !filtroApp ||
+            (filtroApp === 'admin' ? u.role === 'admin' : u.aplicacion === filtroApp)
         renderTabla('tbody-activos', 'empty-activos', 'count-activos', activos.filter(deLaApp), 'activo')
         renderTabla('tbody-trial',   'empty-trial',   'count-trial',   trial.filter(deLaApp),   'trial')
         renderTablaAll('tbody-todos', 'count-todos', allUsers.filter(deLaApp))
@@ -712,11 +745,12 @@
             const vence = tipo === 'trial' && u.trial_expires_at
                 ? fmtDate(u.trial_expires_at) : u.subscription_status === 'active' ? '—' : ''
             tr.innerHTML = `
-                <td><strong>${u.full_name}</strong></td>
-                <td style="color:#475569">${u.email}</td>
+                <td><strong>${esc(u.full_name)}</strong>${u.role === 'admin' ? ' ' + badgeRol(u.role) : ''}</td>
+                <td style="color:#475569">${esc(u.email)}</td>
+                <td>${badgeApp(u.aplicacion)}</td>
                 <td>${tipo === 'trial' ? `<span style="color:#854d0e;font-size:12px;">Vence ${vence}</span>` : badgeSub(u.subscription_status)}</td>
                 <td><strong>${u.patient_count}</strong></td>
-                <td style="color:#64748b;font-size:12px;">${u.phone || '—'}</td>
+                <td style="color:#64748b;font-size:12px;">${esc(u.phone || '—')}</td>
                 <td>${acciones(u)}</td>
             `
             tbody.appendChild(tr)
@@ -730,8 +764,8 @@
         users.forEach(u => {
             const tr = document.createElement('tr')
             tr.innerHTML = `
-                <td><strong>${u.full_name}</strong></td>
-                <td style="color:#475569">${u.email}</td>
+                <td><strong>${esc(u.full_name)}</strong></td>
+                <td style="color:#475569">${esc(u.email)}</td>
                 <td>${badgeRol(u.role)}</td>
                 <td>${badgeApp(u.aplicacion)}</td>
                 <td>${u.is_active ? '<span class="badge b-active">Activo</span>' : '<span class="badge b-inactive">Inactivo</span>'}</td>
@@ -746,16 +780,22 @@
     function acciones(u) {
         const toggleTxt = u.is_active ? 'Desactivar' : 'Activar'
         const toggleCls = u.is_active ? 'btn-toggle-on' : 'btn-toggle-off'
-        let html = `<button class="btn-sm ${toggleCls}" onclick="toggleUser(${u.id})">${toggleTxt}</button>`
+        // La propia no se desactiva: te quedarías sin entrar (la nube tampoco deja).
+        const propia = u.role === 'admin' &&
+            (u.email || '').toLowerCase() === (sessionStorage.getItem('cd_email') || '').toLowerCase()
+        let html = propia && u.is_active ? ''
+            : `<button class="btn-sm ${toggleCls}" onclick="toggleUser(${u.id})">${toggleTxt}</button>`
         html += `<button class="btn-sm btn-sub" onclick="changeEmail(${u.id})">Cambiar email</button>`
         if (u.role !== 'admin') {
             if (u.subscription_status === 'trial') {
-                html += `<button class="btn-sm" style="background:#fef9c3;color:#854d0e;" onclick="expireTrial(${u.id}, '${u.full_name}')">Vencer trial</button>`
+                html += `<button class="btn-sm" style="background:#fef9c3;color:#854d0e;" onclick="expireTrial(${u.id})">Vencer trial</button>`
             }
             if (u.subscription_status === 'expired') {
-                html += `<button class="btn-sm" style="background:#dcfce7;color:#166534;" onclick="renovarSuscripcion(${u.id}, '${u.full_name}')">Renovar</button>`
+                html += `<button class="btn-sm" style="background:#dcfce7;color:#166534;" onclick="renovarSuscripcion(${u.id})">Renovar</button>`
             }
-            html += `<button class="btn-sm btn-del" onclick="deleteUser(${u.id}, '${u.full_name}')">Eliminar</button>`
+            html += `<button class="btn-sm btn-del" onclick="deleteUser(${u.id})">Eliminar</button>`
+        } else {
+            html += '<span class="nota-admin">Cuenta administradora: no se puede eliminar</span>'
         }
         return html
     }
@@ -791,7 +831,8 @@
         } catch { toast('Error al actualizar') }
     }
 
-    async function expireTrial(id, nombre) {
+    async function expireTrial(id) {
+        const nombre = allUsers.find(x => x.id === id)?.full_name || 'esta cuenta'
         if (!confirm(`¿Forzar vencimiento del trial de ${nombre}? Se usa para probar el flujo de pago.`)) return
         const token = sessionStorage.getItem('cd_token')
         try {
@@ -804,7 +845,8 @@
         } catch { toast('Error al vencer trial') }
     }
 
-    async function renovarSuscripcion(id, nombre) {
+    async function renovarSuscripcion(id) {
+        const nombre = allUsers.find(x => x.id === id)?.full_name || 'esta cuenta'
         if (!confirm(`¿Activar suscripción para ${nombre}?`)) return
         const token = sessionStorage.getItem('cd_token')
         try {
@@ -817,17 +859,47 @@
         } catch { toast('Error al renovar suscripción') }
     }
 
-    async function deleteUser(id, nombre) {
-        if (!confirm(`¿Eliminar a ${nombre} y todos sus datos? Esta acción no se puede deshacer.`)) return
-        const token = sessionStorage.getItem('cd_token')
+    // (22-dic-2026) Primero pregunta a la nube qué se pierde, y lo dice; para
+    // seguir hay que escribir el nombre: un toque de más no alcanza.
+    async function deleteUser(id) {
+        const u = allUsers.find(x => x.id === id)
+        if (!u) return
+        const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('cd_token')}` }
         try {
-            const res = await fetch(`${API}/auth/users/${id}`, {
-                method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` }
-            })
-            if (!res.ok) throw new Error()
-            toast('Usuario eliminado')
+            const pre = await fetch(`${API}/auth/users/${id}/que-se-borra`, { headers })
+            if (!pre.ok) throw new Error()
+            const q = await pre.json()
+            if (q.no_se_puede) { alert(`${u.full_name}: ${q.no_se_puede}`); return }
+            const partes = [`${q.pacientes} paciente${q.pacientes !== 1 ? 's' : ''}`,
+                            `${q.resultados} informes y ${q.valores} valores de laboratorio`,
+                            `${q.indicaciones} planillas de indicaciones`]
+            const detalle = q.pacientes
+                ? `Se borran PARA SIEMPRE:\n· ${partes.join('\n· ')}\n\nSi solo querés que no entre más, usá Desactivar.`
+                : 'No tiene pacientes cargados en nefrología.'
+            const gastro = u.aplicacion === 'gastroenterologia'
+                ? '\nSu historia clínica de gastro está en otra base: no se borra, pero queda sin cuenta para abrirla.' : ''
+            if (!confirmarEscribiendo(`¿Eliminar la cuenta de ${u.full_name} (${u.email})?\n\n${detalle}${gastro}`,
+                                      'su nombre', u.full_name)) return
+            const res = await fetch(`${API}/auth/users/${id}`, { method: 'DELETE', headers })
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}))
+                alert(typeof data.detail === 'string' ? data.detail : 'No se pudo eliminar')
+                return
+            }
+            toast('Cuenta eliminada')
             await reload()
-        } catch { toast('Error al eliminar') }
+        } catch { toast('No se pudo eliminar') }
+    }
+
+    // true solo si escribe [esperado] (sin mirar mayúsculas, tildes ni espacios de más).
+    function confirmarEscribiendo(texto, que, esperado) {
+        const plano = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/\s+/g, ' ').trim()
+        const dijo = prompt(`${texto}\n\nPara confirmar escribí ${que}: ${esperado}`)
+        if (dijo === null) return false
+        if (plano(dijo) && plano(dijo) === plano(esperado)) return true
+        toast('No coincide: no se eliminó nada')
+        return false
     }
 
     // Corrige el email de una cuenta (typo del registro) sin tocar sus datos.
