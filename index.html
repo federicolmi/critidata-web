@@ -1807,7 +1807,7 @@
                 const data = await res.json()
                 if (res.ok) {
                     document.getElementById('acceso-otp-subtitle').textContent =
-                        `Ingresá el código que te enviamos al ${phone}`
+                        `Si los datos coinciden, te mandamos un código al ${phone}. Si ya tenías cuenta, tiene que ser el teléfono con el que la creaste. Si no te llega, escribinos a soporte.`
                     document.getElementById('acceso-step1').style.display = 'none'
                     document.getElementById('acceso-step2').style.display = 'block'
                     document.getElementById('acc-otp').focus()
@@ -1841,7 +1841,26 @@
                 })
                 const data = await res.json()
                 if (res.ok) {
-                    if (data.token) localStorage.setItem('token', data.token)
+                    if (data.token) {
+                        localStorage.setItem('token', data.token)
+                        // (22-dic-2026) A una cuenta que ya existía /auth/acceso no le
+                        // cambia nada: la clave del laboratorio se guarda recién acá,
+                        // con el teléfono ya comprobado.
+                        try {
+                            const g = await fetch(`${API}/auth/setup-lab`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${data.token}` },
+                                body: JSON.stringify({
+                                    lab_nombre: 'bionefro',
+                                    lab_usuario: document.getElementById('acc-usuario').value.trim(),
+                                    lab_password: document.getElementById('acc-password').value
+                                })
+                            })
+                            if (!g.ok) throw new Error()
+                        } catch {
+                            alert('Entraste bien, pero no se pudo guardar la contraseña del laboratorio. Si la cambiaste, volvé a ingresar en un rato.')
+                        }
+                    }
                     document.getElementById('acceso-step2').style.display = 'none'
                     document.getElementById('acceso-step3').style.display = 'block'
                 } else {
