@@ -79,6 +79,13 @@
     });
   </script>
 
+  <script>
+    // El lector de PDF que usa el paquete printing para armar las imágenes:
+    // el nuestro y no el de unpkg.com, porque se carga en pantallas con datos
+    // de pacientes. Si printing cambia de versión, cambiar también la carpeta.
+    var dartPdfJsBaseUrl = new URL('pdfjs/3.2.146/', document.baseURI).href;
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
