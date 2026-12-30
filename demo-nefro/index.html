@@ -17,7 +17,17 @@
   <!-- Favicon -->
   <link rel="icon" type="image/jpeg" href="assets/assets/images/LogoCritiData.jpeg"/>
 
-  <title>CritiData Nefrología</title>
+  <title>Demo · CritiData Nefrología</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CritiData">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:url" content="https://critidata.com/demo-nefro/">
+  <meta property="og:title" content="Demo · CritiData Nefrología">
+  <meta property="og:description" content="Laboratorio, indicaciones, planilla mensual y resumen de historia clínica para diálisis. Probalo en el navegador, con pacientes ficticios.">
+  <meta property="og:image" content="https://critidata.com/img/demo-nefro-compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.json">
 
   <style>
@@ -77,6 +87,13 @@
         setTimeout(() => el.remove(), 400);
       }
     });
+  </script>
+
+  <script>
+    // El lector de PDF que usa el paquete printing para armar las imágenes:
+    // el nuestro y no el de unpkg.com, porque se carga en pantallas con datos
+    // de pacientes. Si printing cambia de versión, cambiar también la carpeta.
+    var dartPdfJsBaseUrl = new URL('pdfjs/3.2.146/', document.baseURI).href;
   </script>
 
   <script src="flutter_bootstrap.js" async></script>
