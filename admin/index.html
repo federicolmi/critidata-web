@@ -166,6 +166,17 @@
             </div>
         </div>
 
+        <!-- (30-dic-2026, el médico: "cuando supere los 60 pacientes el
+             administrador se tiene que enterar") Además del mail del servidor.
+             Mientras no se cobra, la prueba no vence sola. -->
+        <div class="section" id="sec-mas60" style="display:none">
+            <div class="section-header">
+                <span class="section-title">Pasaron los 60 pacientes (Nefrología)</span>
+                <span class="section-count" id="count-mas60"></span>
+            </div>
+            <p class="copia-texto" id="lista-mas60"></p>
+        </div>
+
         <!-- (1-nov-2026, "tenemos que hacer la copia del railway"; "vive en la red
              y la hacés desde cualquier dispositivo") Railway no guarda copias
              de la base: se baja acá, con la contraseña otra vez, y se guarda
@@ -276,7 +287,7 @@
                 </div>
                 <table>
                     <thead><tr>
-                        <th>Nombre</th><th>Email</th><th>Aplicación</th><th>Vence</th>
+                        <th>Nombre</th><th>Email</th><th>Aplicación</th><th>Prueba hasta</th>
                         <th>Pacientes</th><th>Teléfono</th><th>Acciones</th>
                     </tr></thead>
                     <tbody id="tbody-trial"></tbody>
@@ -704,6 +715,7 @@
         document.getElementById('s-expired').textContent  = expired.length
         document.getElementById('s-inactivos').textContent = inact.length
 
+        renderMas60()
         // El filtro por app (7-dic-2026) achica las tres tablas; los números de
         // arriba siguen contando todas las cuentas.
         const deLaApp = u => !filtroApp ||
@@ -711,6 +723,17 @@
         renderTabla('tbody-activos', 'empty-activos', 'count-activos', activos.filter(deLaApp), 'activo')
         renderTabla('tbody-trial',   'empty-trial',   'count-trial',   trial.filter(deLaApp),   'trial')
         renderTablaAll('tbody-todos', 'count-todos', allUsers.filter(deLaApp))
+    }
+
+    // El límite del plan básico de nefro; gastro no tiene.
+    const paso60 = u => u.role === 'user' && u.aplicacion === 'nefrologia' && u.patient_count > 60
+
+    function renderMas60() {
+        const m = allUsers.filter(paso60).sort((a, b) => b.patient_count - a.patient_count)
+        document.getElementById('sec-mas60').style.display = m.length ? 'block' : 'none'
+        document.getElementById('count-mas60').textContent = `${m.length} médico${m.length !== 1 ? 's' : ''}`
+        document.getElementById('lista-mas60').innerHTML = m.map(u =>
+            `<strong>${esc(u.full_name)}</strong> (${esc(u.email)}): ${u.patient_count} pacientes`).join('<br>')
     }
 
     let filtroApp = ''
@@ -748,8 +771,8 @@
                 <td><strong>${esc(u.full_name)}</strong>${u.role === 'admin' ? ' ' + badgeRol(u.role) : ''}</td>
                 <td style="color:#475569">${esc(u.email)}</td>
                 <td>${badgeApp(u.aplicacion)}</td>
-                <td>${tipo === 'trial' ? `<span style="color:#854d0e;font-size:12px;">Vence ${vence}</span>` : badgeSub(u.subscription_status)}</td>
-                <td><strong>${u.patient_count}</strong></td>
+                <td>${tipo === 'trial' ? `<span style="color:#854d0e;font-size:12px;">${vence || '—'}</span>` : badgeSub(u.subscription_status)}</td>
+                <td><strong>${u.patient_count}</strong>${paso60(u) ? ' <span class="badge b-trial">Más de 60</span>' : ''}</td>
                 <td style="color:#64748b;font-size:12px;">${esc(u.phone || '—')}</td>
                 <td>${acciones(u)}</td>
             `
@@ -770,7 +793,7 @@
                 <td>${badgeApp(u.aplicacion)}</td>
                 <td>${u.is_active ? '<span class="badge b-active">Activo</span>' : '<span class="badge b-inactive">Inactivo</span>'}</td>
                 <td>${badgeSub(u.subscription_status)}</td>
-                <td><strong>${u.patient_count}</strong></td>
+                <td><strong>${u.patient_count}</strong>${paso60(u) ? ' <span class="badge b-trial">Más de 60</span>' : ''}</td>
                 <td>${acciones(u)}</td>
             `
             tbody.appendChild(tr)
