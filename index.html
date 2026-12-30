@@ -759,7 +759,15 @@
                 <div id="acceso-step-gastro-sub" style="display:none;">
                     <p class="form-title" style="text-align:center;margin-bottom:4px;">CritiData Gastroenterología</p>
                     <p style="font-size:.8rem;color:#94a3b8;text-align:center;margin-bottom:28px;">Endoscopía · Imágenes · Informes · Agenda</p>
-                    <button class="btn-navy" onclick="accesoIrA('gastro-planes')">Ver planes</button>
+                    <!-- (30-dic-2026, "que se registren en ambos y que el pago este bloqueado")
+                         Directo al alta. Los planes de abajo quedan escondidos hasta que se
+                         empiece a cobrar: volver el botón a «Ver planes» → accesoIrA('gastro-planes'). -->
+                    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;text-align:center;margin-bottom:16px;">
+                        <span style="font-size:.85rem;font-weight:700;color:#15803d;">✓ Sin costo por ahora</span><br>
+                        <span style="font-size:.75rem;color:#166534;">Te registrás y la usás. Sin tarjeta.</span>
+                    </div>
+                    <button class="btn-navy" onclick="window.location.href='/gastro-app/#/registro'">Crear cuenta</button>
+                    <p style="font-size:.72rem;color:#94a3b8;text-align:center;margin-top:12px;margin-bottom:0;">¿Sos secretaria/o? No necesitás registrarte: el médico te invita desde su app.</p>
                     <button class="dl-back" onclick="accesoIrA('gastro')" style="margin-top:14px;display:block;">← Volver</button>
                 </div>
 
@@ -914,7 +922,7 @@
                     <div id="g-reg-ok" style="display:none;text-align:center;padding:10px 0;">
                         <div style="font-size:2rem;margin-bottom:8px;">✅</div>
                         <p class="form-title">¡Cuenta verificada!</p>
-                        <p class="form-subtitle">Ya podés iniciar sesión. Tenés 15 días de prueba gratis; después activás tu plan con Mercado Pago.</p>
+                        <p class="form-subtitle">Ya podés iniciar sesión. Por ahora no tiene costo.</p>
                         <button class="gm-btn" style="margin-top:10px;" onclick="accesoIrA('gastro-login')">Ir a iniciar sesión</button>
                     </div>
                     <button class="dl-back" onclick="accesoIrA('gastro')">← Volver</button>
@@ -1149,7 +1157,14 @@
                 <div id="reg-nefrologia-sub" style="display:none;">
                     <p class="form-title" style="text-align:center;margin-bottom:4px;">CritiData Nefrología</p>
                     <p style="font-size:.8rem;color:#94a3b8;text-align:center;margin-bottom:28px;">Laboratorio · Kt/V · Planilla · Diálisis</p>
-                    <button class="btn-navy" onclick="regMostrarPlanes()">Ver planes</button>
+                    <!-- (30-dic-2026, "que se registren en ambos y que el pago este bloqueado")
+                         Directo al alta. Los planes de abajo quedan escondidos hasta que se
+                         empiece a cobrar: volver el botón a «Ver planes» → regMostrarPlanes(). -->
+                    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;text-align:center;margin-bottom:16px;">
+                        <span style="font-size:.85rem;font-weight:700;color:#15803d;">✓ Sin costo por ahora</span><br>
+                        <span style="font-size:.75rem;color:#166534;">Te registrás y la usás. Sin tarjeta.</span>
+                    </div>
+                    <button class="btn-navy" onclick="window.location.href='/app/#/register'">Crear cuenta</button>
                     <button class="dl-back" onclick="regVolverSub()" style="margin-top:14px;display:block;">← Volver</button>
                 </div>
 
@@ -2050,6 +2065,10 @@
             const btn = document.getElementById('btn-' + tab)
             switchTab(tab, btn || { classList: { contains: () => false, add: () => {}, remove: () => {} } })
         }
+
+        // critidata.com/#contacto abre el formulario: es a donde mandan el demo y
+        // la pantalla de cuenta pausada de Nefro.
+        if (location.hash === '#contacto') switchTabMobile('contact')
 
         async function mostrarLoginCritiData() {
             document.getElementById('login-app-selector').style.display = 'none'
